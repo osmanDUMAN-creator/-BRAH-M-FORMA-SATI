@@ -34,7 +34,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #top{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:#7f95d6}
 #top.b{background:#ffb938}
 #joyyazi{font-size:16px}
-#ses{position:fixed;right:18px;bottom:16px;font-size:16px;padding:7px 14px}
+#alt{position:fixed;right:18px;bottom:16px;display:flex;gap:8px}#alt button{font-size:16px;padding:7px 14px}
+button:disabled{opacity:.6;cursor:default}
 @media(max-height:460px){h1{font-size:38px;margin-bottom:6px}#panel p{margin-bottom:10px;font-size:15px}button{padding:7px 14px;font-size:16px}#joy{padding:6px 12px}#pad{width:44px;height:44px}.sira{margin-bottom:8px}}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -47,6 +48,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div class="sira"><button id="basla">Oyna</button><button id="baglan" class="iki">Joystick'i bağla</button><button id="yon" class="iki" hidden>Yönleri ayarla</button></div>
 <div id="joy"><div id="pad"><div id="top"></div></div><div id="joyyazi" role="status"></div></div>
 </div>
-<button id="ses" class="iki">Ses açık</button>
-<script>/*JS*/</script>
+<div id="alt"><button id="kalite" class="iki">Grafik</button><button id="ses" class="iki">Ses açık</button></div>
+<script type="module">/*JS*/</script>
 </body></html>

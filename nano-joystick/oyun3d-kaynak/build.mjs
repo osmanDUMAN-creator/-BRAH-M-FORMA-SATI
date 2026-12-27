@@ -1,7 +1,7 @@
 // npm install && npm run build  ->  ../oyun3d.html (tek dosya, internetsiz calisir)
 import {build} from 'esbuild';
 import {readFileSync, writeFileSync} from 'node:fs';
-const r = await build({entryPoints: ['main.js'], bundle: true, minify: true, format: 'iife', write: false, target: 'es2020', legalComments: 'inline'});
+const r = await build({entryPoints: ['main.js'], bundle: true, minify: true, format: 'esm', write: false, target: 'es2022', loader: {'.avif': 'dataurl'}, legalComments: 'inline'});
 const f = (k, w) => readFileSync(`node_modules/@fontsource/baloo-2/files/baloo-2-${k}-${w}-normal.woff2`).toString('base64');
 const uni = {latin: 'U+0000-00FF,U+2000-206F', 'latin-ext': 'U+0100-02BA,U+1E00-1EFF'};
 const font = [500, 700].flatMap(w => Object.keys(uni).map(k =>
