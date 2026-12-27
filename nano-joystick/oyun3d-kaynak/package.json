@@ -1,0 +1,1 @@
+{"name":"fener-adasi","private":true,"type":"module","scripts":{"build":"node build.mjs"},"devDependencies":{"@fontsource/baloo-2":"^6.0.1","esbuild":"^0.28.2","three":"^0.188.0"}}
