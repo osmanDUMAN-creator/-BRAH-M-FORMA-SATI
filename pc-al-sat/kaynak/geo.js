@@ -1,0 +1,54 @@
+// Geometri biriktirici: ayni malzemeli her sey bolge bolge tek mesh olur, cizim cagrisi az kalir.
+import * as THREE from 'three';
+import {uv} from './cizim.js';
+import esyaJ from './varlik/esya.json';
+let tohum = 11;
+export const rnd = () => { tohum = (tohum + 0x6D2B79F5) | 0; let t = Math.imul(tohum ^ tohum >>> 15, 1 | tohum); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const coz64 = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
+const EK = {yuzey: [['kat', 1], ['uvm', 2]], esya: [['met', 1]], duz: [['pm', 3]], kenar: [], cam: [['oda', 4]]};
+export const PARCA = {}; { const b = coz64(esyaJ.b); for (const e of esyaJ.l) { const n = new Int8Array(b, e.o, e.n * 4), p = new Uint16Array(b, e.o + e.n * 4, e.n * 3), P = new Float32Array(e.n * 3), N = new Float32Array(e.n * 3), M = new Float32Array(e.n), U = new Float32Array(e.n * 2); let o = e.o + e.n * 10; const u = new Uint16Array(b, o, e.n * 2); o += e.n * 4; const I = new Uint16Array(b.slice(o, o + e.i * 2)); for (let i = 0; i < e.n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = e.lo[k] + p[i * 3 + k] / 65535 * e.bo[k]; N[i * 3 + k] = n[i * 4 + k] / 127; } M[i] = n[i * 4 + 3] / 127; U[i * 2] = u[i * 2] / 65535 * (e.g === 'kenar' ? 8 : 1) - (e.g === 'kenar' ? 4 : 0); U[i * 2 + 1] = u[i * 2 + 1] / 65535; } (PARCA[e.ad] ??= {})[e.g] = {P, N, M, U, I, lo: e.lo, bo: e.bo}; } }
+class Yigin { constructor(tur) { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.e = EK[tur].map(() => []); this.tur = tur; }
+  geo() { const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', F(this.n, 3)); g.setAttribute('color', F(this.c, 3)); if (this.tur !== 'yuzey' && this.tur !== 'cam') g.setAttribute('uv', F(this.u, 2)); EK[this.tur].forEach(([a, n], i) => g.setAttribute(a, F(this.e[i], n))); g.setIndex(this.i); return g; } }
+const BY = uv('beyaz'), BM = [(BY[0] + BY[2]) / 2, (BY[1] + BY[3]) / 2];
+export class Yapi {
+  constructor(bolge = 24) { this.b = bolge; this.m = new Map(); this.k = {x: 0, y: 0, z: 0, s: 0, c: 1, o: 1}; }
+  yig(tur, x, z) { const k = this.b ? `${tur}|${Math.floor((x + 48) / this.b)}|${Math.floor((z + 40) / this.b)}` : tur; let y = this.m.get(k); if (!y) this.m.set(k, y = new Yigin(tur)); return y; }
+  // yerel cerceve: sonraki cizimler bu konum ve donuse gore
+  yer(x = 0, y = 0, z = 0, a = 0, o = 1) { this.k = {x, y, z, s: Math.sin(a), c: Math.cos(a), o, a}; return this; }
+  P(x, y, z) { const k = this.k; x *= k.o; y *= k.o; z *= k.o; return [k.x + x * k.c + z * k.s, k.y + y, k.z - x * k.s + z * k.c]; }
+  N(x, y, z) { const k = this.k; return [x * k.c + z * k.s, y, -x * k.s + z * k.c]; }
+  esya(ad, x = 0, y = 0, z = 0, a = 0, o = 1, renk = [1, 1, 1], camR) {
+    const E = PARCA[ad], s = Math.sin(a), c = Math.cos(a), w = this.P(x, y, z);
+    for (const g in E) { const q = E[g], tur = g === 'ana' ? 'esya' : g === 'kenar' ? 'kenar' : camR ? 'duz' : 'cam', Y = this.yig(tur, w[0], w[2]), t = Y.p.length / 3; if (g === 'cam' && !camR) continue;
+      const ox = Array.isArray(o) ? o : [o, o, o]; for (let i = 0; i < q.M.length; i++) { const X = q.P[i * 3] * ox[0], Z = q.P[i * 3 + 2] * ox[2], nx = q.N[i * 3], nz = q.N[i * 3 + 2]; Y.p.push(...this.P(x + X * c + Z * s, y + q.P[i * 3 + 1] * ox[1], z - X * s + Z * c)); Y.n.push(...this.N(nx * c + nz * s, q.N[i * 3 + 1], -nx * s + nz * c)); Y.c.push(...(camR ? camR.c : renk)); if (camR) { Y.u.push(...BM); Y.e[0].push(.2, 0, camR.e); } else { Y.u.push(q.U[i * 2] , q.U[i * 2 + 1]); if (tur === 'esya') Y.e[0].push(q.M[i]); } }
+      for (const i of q.I) Y.i.push(t + i); } return this;
+  }
+  // dort kose (sol alt, sag alt, sag ust, sol ust)
+  dort(tur, K, n, {u, c = [1, 1, 1], e = []} = {}) { const w = this.P(...K[0]), Y = this.yig(tur, w[0], w[2]), t = Y.p.length / 3; K.forEach((k, i) => { Y.p.push(...this.P(...k)); Y.n.push(...this.N(...n)); Y.c.push(...(Array.isArray(c[0]) ? c[i] : c)); Y.u.push(...(u ? u[i] : BM)); e.forEach((v, q) => Y.e[q].push(...(Array.isArray(v[0]) ? v[i] : v))); }); Y.i.push(t, t + 1, t + 2, t, t + 2, t + 3); return this; }
+  // duvar parcasi: x0..x1, y0..y1 (z duzleminde, +z'ye bakar), metre uv
+  duvar(kat, x0, x1, y0, y1, z, c = [1, 1, 1], ol = .36, ku = 0) { return this.dort('yuzey', [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], {c, e: [[kat], [[(x0 + ku) * ol, y0 * ol], [(x1 + ku) * ol, y0 * ol], [(x1 + ku) * ol, y1 * ol], [(x0 + ku) * ol, y1 * ol]]]}); }
+  // kutu; pah kenarlari yumusatir. yuz: {on|arka|sol|sag|ust|alt: atlas adi}
+  kutu(w, h, d, x = 0, y = 0, z = 0, {c = [1, 1, 1], r = .6, m = 0, e = 0, a = 0, b = 0, yuz = {}, pah = Math.min(w, h, d) * .12, alt = 1} = {}) {
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), T = (X, Y, Z) => { const Y2 = Y * cb - Z * sb, Z2 = Y * sb + Z * cb; return [x + X * ca + Z2 * sa, y + Y2, z - X * sa + Z2 * ca]; }, R = (X, Y, Z) => { const Y2 = Y * cb - Z * sb, Z2 = Y * sb + Z * cb; return [X * ca + Z2 * sa, Y2, -X * sa + Z2 * ca]; };
+    const H = [w / 2, h / 2, d / 2], F = [['sag', 0, 1, [0, 0, -1], [0, 1, 0]], ['sol', 0, -1, [0, 0, 1], [0, 1, 0]], ['ust', 1, 1, [1, 0, 0], [0, 0, -1]], ['alt', 1, -1, [1, 0, 0], [0, 0, 1]], ['on', 2, 1, [1, 0, 0], [0, 1, 0]], ['arka', 2, -1, [-1, 0, 0], [0, 1, 0]]], w0 = this.P(x, y, z), Y = this.yig('duz', w0[0], w0[2]), ek = [r, m, e];
+    const kose = {}; for (const [ad, ax, s, U, V] of F) { if (ad === 'alt' && !alt) continue; const t = Y.p.length / 3, q = yuz[ad] ? uv(yuz[ad]) : null; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => { const v = [0, 1, 2].map(k => k === ax ? s * H[k] : (U[k] * i + V[k] * j) * (H[k] - pah)), n = [0, 0, 0]; n[ax] = s; Y.p.push(...this.P(...T(...v))); Y.n.push(...this.N(...R(...n))); Y.c.push(...c); Y.u.push(...(q ? [i < 0 ? q[0] : q[2], j < 0 ? q[3] : q[1]] : BM)); Y.e[0].push(...ek); const sg = [0, 1, 2].map(k => v[k] > 0 ? 1 : 0).join(''); (kose[sg] ??= [])[ax] = Y.p.length / 3 - 1; }); Y.i.push(t, t + 1, t + 2, t, t + 2, t + 3); }
+    if (pah > 0 && alt) { const E = (i, j, k, l, n) => { const u = [i, j, l, k]; const A = v => [Y.p[v * 3], Y.p[v * 3 + 1], Y.p[v * 3 + 2]], a0 = A(i), b0 = A(j), c0 = A(l), e1 = [0, 1, 2].map(q => b0[q] - a0[q]), e2 = [0, 1, 2].map(q => c0[q] - a0[q]), cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], d0 = cr[0] * (Y.n[i * 3] + Y.n[k * 3]) + cr[1] * (Y.n[i * 3 + 1] + Y.n[k * 3 + 1]) + cr[2] * (Y.n[i * 3 + 2] + Y.n[k * 3 + 2]); if (d0 > 0) Y.i.push(u[0], u[1], u[2], u[0], u[2], u[3]); else Y.i.push(u[0], u[2], u[1], u[0], u[3], u[2]); };
+      const B = [0, 1]; for (const s of B) for (const t of B) { E(kose[`${s}${t}0`][0], kose[`${s}${t}1`][0], kose[`${s}${t}0`][1], kose[`${s}${t}1`][1]); E(kose[`${s}0${t}`][0], kose[`${s}1${t}`][0], kose[`${s}0${t}`][2], kose[`${s}1${t}`][2]); E(kose[`0${s}${t}`][1], kose[`1${s}${t}`][1], kose[`0${s}${t}`][2], kose[`1${s}${t}`][2]); } for (const k in kose) { const [p, q, u] = kose[k]; if ([...k].filter(v => v === '1').length & 1) Y.i.push(p, q, u); else Y.i.push(p, u, q); } }
+    return this;
+  }
+  boru(yol, yar, n = 8, {c = [1, 1, 1], r = .5, m = 0, e = 0, kapak = 0} = {}) {
+    const V = yol.map(p => new THREE.Vector3(...p)), T = new THREE.Vector3(), A = new THREE.Vector3(), Bv = new THREE.Vector3(), w = this.P(...yol[0]), Y = this.yig('duz', w[0], w[2]), t = Y.p.length / 3, M = V.length; const R = Array.isArray(yar) ? yar : yol.map(() => yar);
+    V.forEach((v, i) => { T.subVectors(V[Math.min(M - 1, i + 1)], V[Math.max(0, i - 1)]).normalize(); A.set(Math.abs(T.y) > .9 ? 1 : 0, Math.abs(T.y) > .9 ? 0 : 1, 0).cross(T).normalize(); Bv.crossVectors(T, A); for (let j = 0; j <= n; j++) { const a = j / n * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), N = [A.x * x + Bv.x * y, A.y * x + Bv.y * y, A.z * x + Bv.z * y]; Y.p.push(...this.P(v.x + N[0] * R[i], v.y + N[1] * R[i], v.z + N[2] * R[i])); Y.n.push(...this.N(...N)); Y.c.push(...c); Y.u.push(...BM); Y.e[0].push(r, m, e); } });
+    for (let i = 0; i < M - 1; i++) for (let j = 0; j < n; j++) { const q = t + i * (n + 1) + j; Y.i.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
+    if (kapak) for (const [i, s] of [[0, -1], [M - 1, 1]]) { T.subVectors(V[Math.min(M - 1, i + 1)], V[Math.max(0, i - 1)]).normalize().multiplyScalar(s); const o = Y.p.length / 3; for (let j = 0; j < n; j++) { const q = (t + i * (n + 1) + j) * 3; Y.p.push(Y.p[q], Y.p[q + 1], Y.p[q + 2]); Y.n.push(...this.N(T.x, T.y, T.z)); Y.c.push(...c); Y.u.push(...BM); Y.e[0].push(r, m, e); } for (let j = 1; j < n - 1; j++) s > 0 ? Y.i.push(o, o + j, o + j + 1) : Y.i.push(o, o + j + 1, o + j); }
+    return this;
+  }
+  // donel yuzey: [[yaricap, y], ...]
+  torna(nok, n = 32, {x = 0, y = 0, z = 0, c = [1, 1, 1], r = .6, m = 0, e = 0} = {}) { const w = this.P(x, y, z), Y = this.yig('duz', w[0], w[2]); for (let i = 1; i < nok.length; i++) { const [r0, y0] = nok[i - 1], [r1, y1] = nok[i], l = Math.hypot(r1 - r0, y1 - y0) || 1, a = (y1 - y0) / l, b = -(r1 - r0) / l, t = Y.p.length / 3; for (const [R, H] of [[r0, y0], [r1, y1]]) for (let j = 0; j <= n; j++) { const q = j / n * Math.PI * 2, s = Math.sin(q), k = Math.cos(q); Y.p.push(...this.P(x + s * R, y + H, z + k * R)); Y.n.push(...this.N(s * a, b, k * a)); Y.c.push(...c); Y.u.push(...BM); Y.e[0].push(r, m, e); } for (let j = 0; j < n; j++) { const q = t + j; Y.i.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); } } return this; }
+  // bitmis geometriyi (konum/normal/renk/uv/pm dizileri) ekler
+  hazir(g, x, y, z, a, renk) { const w = this.P(x, y, z), Y = this.yig('duz', w[0], w[2]), t = Y.p.length / 3, s = Math.sin(a), c = Math.cos(a); for (let i = 0; i < g.p.length; i += 3) { Y.p.push(...this.P(x + g.p[i] * c + g.p[i + 2] * s, y + g.p[i + 1], z - g.p[i] * s + g.p[i + 2] * c)); Y.n.push(...this.N(g.n[i] * c + g.n[i + 2] * s, g.n[i + 1], -g.n[i] * s + g.n[i + 2] * c)); } for (const v of g.c) Y.c.push(v); for (const v of g.u) Y.u.push(v); for (const v of g.e[0]) Y.e[0].push(v); for (const i of g.i) Y.i.push(t + i); return this; }
+  // {tur: malzeme} -> mesh listesi
+  bitir(M, hedef, {golge = ['esya', 'duz', 'kenar'], al = true} = {}) { const L = []; for (const [k, y] of this.m) { const tur = k.split('|')[0], o = new THREE.Mesh(y.geo(), M[tur]); o.castShadow = golge.includes(tur); o.receiveShadow = al; hedef.add(o); L.push(o); } this.m.clear(); return L; }
+}
+export const hex = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
