@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joystick deneme oyunu</title>
+<style>
+body{margin:0;background:#14213d;color:#fff;font:16px system-ui,sans-serif;text-align:center}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center;padding:12px}
+button{font:600 16px system-ui;padding:10px 18px;border:0;border-radius:8px;background:#fca311;color:#14213d;cursor:pointer}
+canvas{background:#8ecae6;border-radius:10px;width:min(96vw,133vh - 220px);max-width:960px}
+#durum{min-height:1.4em;padding:0 12px}
+code{font-size:15px;display:inline-block;min-width:12em}
+</style></head><body>
+<header>
+<button id="baglan">Joystick'i bağla</button>
+<code id="deger">x: -  y: -  buton: -</code>
+<label><input type="checkbox" id="tersX"> Sağ-sol ters</label>
+<label><input type="checkbox" id="tersY"> Yukarı-aşağı ters</label>
+<label><input type="checkbox" id="degis"> X ve Y yer değiştir</label>
+</header>
+<p id="durum">Düğmeye bas, listeden Nano'nun portunu seç. Joystick'e o sırada dokunma.</p>
+<canvas id="c" width="960" height="560"></canvas>
+<script>
+const $ = id => document.getElementById(id), g = $('c').getContext('2d'), W = 960, H = 560;
+const joy = {x: 0, y: 0, b: 0};               // x,y: -1..1
+let orta = null, ornek = [], bagli = false;
+const o = {x: W/2, y: H/2, r: 22}, yildiz = {x: 200, y: 150}, basla = {puan: 0};
+
+// Joystick ortadayken okunan deger 512 olmayabilir: ilk 20 okumanin ortalamasi merkez alinir
+function veri(satir) {
+  const m = satir.trim().match(/^(\d+),(\d+),([01])$/);
+  if (!m) return;
+  const x = +m[1], y = +m[2];
+  $('deger').textContent = `x: ${x}  y: ${y}  buton: ${m[3]}`;
+  if (!orta) {
+    ornek.push([x, y]);
+    if (ornek.length < 20) return;
+    orta = [0, 1].map(i => ornek.reduce((t, v) => t + v[i], 0) / ornek.length);
+    $('durum').textContent = "Bağlandı. Yıldızları topla, butona basınca hızlanırsın.";
+  }
+  const olc = (v, m) => { const d = v < m ? (v - m) / m : (v - m) / (1023 - m); return Math.abs(d) < .12 ? 0 : d; };
+  let a = olc(x, orta[0]), b = olc(y, orta[1]);
+  if ($('degis').checked) [a, b] = [b, a];
+  joy.x = $('tersX').checked ? -a : a;
+  joy.y = $('tersY').checked ? -b : b;
+  joy.b = +m[3];
+}
+
+$('baglan').onclick = async () => {
+  if (!('serial' in navigator)) { $('durum').textContent = 'Bu tarayıcı desteklemiyor. Bilgisayarda Chrome veya Edge ile aç.'; return; }
+  if (bagli) return;
+  let port;
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate: 115200});
+  } catch (e) {
+    $('durum').textContent = e.name === 'NotFoundError' ? 'Port seçilmedi.' : 'Port açılamadı. Arduino IDE\'deki Seri Port Ekranını kapatıp tekrar dene.';
+    return;
+  }
+  bagli = true; orta = null; ornek = [];
+  $('durum').textContent = 'Merkez ayarlanıyor, joystick\'e dokunma...';
+  try {
+    const coz = new TextDecoder(), oku = port.readable.getReader();
+    let tampon = '';
+    for (;;) {
+      const {value, done} = await oku.read();
+      if (done) break;
+      tampon += coz.decode(value, {stream: true});
+      const s = tampon.split('\n');
+      tampon = s.pop();
+      s.forEach(veri);
+    }
+  } catch (e) {}
+  bagli = false; joy.x = joy.y = joy.b = 0;
+  $('durum').textContent = 'Bağlantı koptu. USB kablosunu kontrol edip tekrar bağla.';
+};
+
+let son = performance.now();
+function dongu(t) {
+  const dt = Math.min(.05, (t - son) / 1000); son = t;
+  const hiz = joy.b ? 620 : 340;
+  o.x = Math.max(o.r, Math.min(W - o.r, o.x + joy.x * hiz * dt));
+  o.y = Math.max(o.r, Math.min(H - o.r, o.y + joy.y * hiz * dt));
+  if (Math.hypot(o.x - yildiz.x, o.y - yildiz.y) < o.r + 18) {
+    basla.puan++;
+    yildiz.x = 40 + Math.random() * (W - 80); yildiz.y = 70 + Math.random() * (H - 110);
+  }
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#ffb703'; g.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 21, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(yildiz.x + r * Math.cos(a), yildiz.y + r * Math.sin(a)); }
+  g.fill();
+  g.fillStyle = joy.b ? '#d62828' : '#14213d'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill();
+  g.fillStyle = '#14213d'; g.font = '600 26px system-ui'; g.fillText('Puan: ' + basla.puan, 20, 38);
+  requestAnimationFrame(dongu);
+}
+requestAnimationFrame(dongu);
+</script></body></html>
